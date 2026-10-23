@@ -11,5 +11,6 @@ return {
     { 'datsfilipe/vesper.nvim' },
     { "ficcdaf/ashen.nvim" },
     { "g-kirti/hardhat.nvim",          lazy = false,        priority = 1000 },
-    { "WTFox/luna.nvim" }
+    { "WTFox/luna.nvim" },
+    { "folke/tokyonight.nvim", lazy = false, priority = 1000 }
 }
