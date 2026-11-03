@@ -132,6 +132,9 @@ return {
         { "<leader>tt",      function() Snacks.picker.colorschemes() end, desc = "Colorschemes" },
         { "<leader>sC", function() Snacks.picker.commands() end, desc = "Commands" },
 
+        { "<leader>ss", function() Snacks.picker.lsp_symbols() end, desc = "LSP Symbols" },
+        { "<leader>sw", function() Snacks.picker.lsp_workspace_symbols() end, desc = "LSP Workspace Symbols" },
+
     },
     init = function()
         vim.api.nvim_create_autocmd("User", {
