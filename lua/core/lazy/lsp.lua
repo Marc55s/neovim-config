@@ -149,17 +149,30 @@ return {
         }
         vim.lsp.enable("lua_ls")
 
-        vim.lsp.config["nil_ls"] = {
-            autostart = true,
+        vim.lsp.config["nixd"] = {
+            cmd = { "nixd" },
+            filetypes = { "nix" },
+            root_markers = { "flake.nix", ".git" },
             settings = {
-                ['nil'] = {
-                    formatting = {
-                        command = { "nixfmt" },
+                nixd = {
+                    nixpkgs = { expr = "import <nixpkgs> { }" },
+                    options = {
+                        nixos = {
+                            expr = "(import <nixpkgs/nixos> { configuration = { }; }).options",
+                        },
                     },
                 },
             },
+            before_init = function(_, config)
+                local root = config.root_dir
+                if root and vim.uv.fs_stat(root .. "/flake.nix") then
+                    config.settings.nixd.nixpkgs.expr =
+                        string.format('import (builtins.getFlake "%s").inputs.nixpkgs { }', root)
+                end
+            end,
+            capabilities = require("cmp_nvim_lsp").default_capabilities(),
         }
-        vim.lsp.enable("nil_ls")
+        vim.lsp.enable("nixd")
 
         vim.lsp.config["pyright"] = {
             settings = {
