@@ -101,7 +101,7 @@ return {
                     border = "none",
                     {
                         box = "vertical",
-                        border = "rounded",
+                        border = "single",
                         { win = "list", title = " Results ", title_pos = "center", border = "rounded" },
                         { win = "input", height = 1, border = "rounded", title = "{title} {live} {flags}", title_pos = "center" },
                     },
@@ -109,7 +109,7 @@ return {
                         win = "preview",
                         title = "{preview:Preview}",
                         width = 0.6,
-                        border = "rounded",
+                        border = "single",
                         title_pos = "center",
                     },
                 },
