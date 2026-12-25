@@ -1,151 +1,123 @@
+-- ~/.config/nvim/lua/plugins/lualine.lua  (lazy.nvim)
+
+---------------------------------------------------------------- settings
+local tint = 0.18 -- strength of the mode box (0 = invisible, 1 = solid)
+
+-- Highlight groups each mode borrows its color from
+local accents = {
+  normal = "Function",
+  insert = "String",
+  visual = "Statement",
+  replace = "DiagnosticError",
+  command = "DiagnosticWarn",
+  terminal = "Type",
+}
+
+---------------------------------------------------------------- colors
+local function color(group, attr)
+  local hl = vim.api.nvim_get_hl(0, { name = group, link = false })
+  return hl[attr] and string.format("#%06x", hl[attr])
+end
+
+local function blend(top, bottom, alpha)
+  local function channel(i)
+    local a = tonumber(top:sub(i, i + 1), 16)
+    local b = tonumber(bottom:sub(i, i + 1), 16)
+    return math.floor(a * alpha + b * (1 - alpha) + 0.5)
+  end
+  return string.format("#%02x%02x%02x", channel(2), channel(4), channel(6))
+end
+
+local function theme()
+  local dark = vim.o.background == "dark"
+  local text = color("Normal", "fg") or (dark and "#d0d0d0" or "#303030")
+  local muted = color("Comment", "fg") or text
+  -- transparent colorschemes have no background, so mix with black or white
+  local base = color("Normal", "bg") or (dark and "#000000" or "#ffffff")
+
+  local plain = { fg = muted, bg = "NONE" }
+  local result = {
+    inactive = { a = plain, b = plain, c = plain },
+  }
+
+  for mode, group in pairs(accents) do
+    local accent = color(group, "fg") or text
+    result[mode] = {
+      a = { fg = accent, bg = blend(accent, base, tint), gui = "bold" },
+      b = { fg = text, bg = "NONE" },
+      c = { fg = text, bg = "NONE" },
+      x = plain,
+      y = { fg = text, bg = "NONE" },
+      z = { fg = accent, bg = "NONE", gui = "bold" },
+    }
+  end
+
+  -- some schemes (like gruvbox) paint or reverse the bar, which hides text
+  for _, group in ipairs({ "StatusLine", "StatusLineNC" }) do
+    vim.api.nvim_set_hl(0, group, { fg = text, bg = "NONE" })
+  end
+
+  return result
+end
+
+---------------------------------------------------------------- components
+-- search term with match count, e.g. foo(2/7); hidden once you run :noh
+local function search_result()
+  if vim.v.hlsearch == 0 then
+    return ""
+  end
+  local term = vim.fn.getreg("/")
+  local ok, count = pcall(vim.fn.searchcount, { maxcount = 9999 })
+  if term == "" or not ok or not count.total then
+    return ""
+  end
+  -- "%" is special in a statusline, so double it
+  return (string.format("%s(%d/%d)", term, count.current, count.total):gsub("%%", "%%%%"))
+end
+
+---------------------------------------------------------------- layout
+local sections = {
+  lualine_a = { { "mode", padding = 3 } },
+  lualine_b = { { "branch", icon = "\u{e0a0}" } },
+  lualine_c = {
+    { "filename", path = 1, symbols = { modified = "●", readonly = "\u{f023}" } },
+    { "diff", symbols = { added = "+", modified = "~", removed = "-" } },
+  },
+  lualine_x = {
+    search_result,
+    { "diagnostics", symbols = { error = "\u{f057} ", warn = "\u{f071} ", info = "\u{f05a} ", hint = "󰌵 " } },
+    { "filetype", colored = false },
+  },
+  lualine_y = { "location" },
+  lualine_z = { "progress" },
+}
+
+---------------------------------------------------------------- plugin
+local function setup()
+  require("lualine").setup({
+    options = {
+      theme = theme(),
+      globalstatus = false,
+      component_separators = "",
+      section_separators = "",
+      padding = 2,
+    },
+    sections = sections,
+  })
+end
+
 return {
-    'nvim-lualine/lualine.nvim',
-    event = "BufWinEnter",
-    dependencies = { 'nvim-tree/nvim-web-devicons' },
-    config = function()
-        -- powerline slant glyphs as escapes (E0B8 = \, E0BA = /) so no
-        -- special characters need to live in this file
-        local sep_left = '\u{e0b8}'
-        local sep_right = '\u{e0ba}'
+  "nvim-lualine/lualine.nvim",
+  dependencies = { "nvim-tree/nvim-web-devicons" },
+  event = "VeryLazy",
+  config = function()
+    vim.o.showmode = false
+    setup()
 
-        local colors = {
-            red = '#ca1243',
-            white = '#f3f3f3',
-            orange = '#fe8019',
-        }
-
-        -- gap color = editor background, so the gaps blend with the
-        -- current colorscheme instead of a hardcoded palette
-        local function gap_bg()
-            local hl = vim.api.nvim_get_hl(0, { name = 'Normal' })
-            return hl.bg and string.format('#%06x', hl.bg) or 'NONE'
-        end
-
-        local empty = require('lualine.component'):extend()
-        function empty:draw(default_highlight)
-            self.status = ''
-            self.applied_separator = ''
-            self:apply_highlights(default_highlight)
-            self:apply_section_separators()
-            return self.status
-        end
-
-        -- Put proper separators and gaps between components in sections
-        local function process_sections(sections)
-            for name, section in pairs(sections) do
-                local left = name:sub(9, 10) < 'x'
-                local gap = gap_bg()
-                for pos = 1, name ~= 'lualine_z' and #section or #section - 1 do
-                    table.insert(section, pos * 2, { empty, color = { fg = gap, bg = gap } })
-                end
-                for id, comp in ipairs(section) do
-                    if type(comp) ~= 'table' then
-                        comp = { comp }
-                        section[id] = comp
-                    end
-                    comp.separator = left and { right = sep_left } or { left = sep_right }
-                end
-            end
-            return sections
-        end
-
-        local function search_result()
-            if vim.v.hlsearch == 0 then
-                return ''
-            end
-            local last_search = vim.fn.getreg('/')
-            if not last_search or last_search == '' then
-                return ''
-            end
-            local searchcount = vim.fn.searchcount { maxcount = 9999 }
-            return last_search .. '(' .. searchcount.current .. '/' .. searchcount.total .. ')'
-        end
-
-        local function modified()
-            if vim.bo.modified then
-                return '+'
-            elseif vim.bo.modifiable == false or vim.bo.readonly == true then
-                return '-'
-            end
-            return ''
-        end
-
-        -- sections are rebuilt on every call so the gap color follows
-        -- the active colorscheme (see ColorScheme autocmd below)
-        local function apply()
-            require('lualine').setup {
-            options = {
-                icons_enabled = true,
-                theme = 'auto',
-                component_separators = '',
-                section_separators = { left = sep_left, right = sep_right },
-                refresh = {
-                    statusline = 1000,
-                    tabline = 1000,
-                    winbar = 1000,
-                },
-            },
-            sections = process_sections {
-                lualine_a = { 'mode' },
-                lualine_b = {
-                    'branch',
-                    'diff',
-                    {
-                        'diagnostics',
-                        source = { 'nvim' },
-                        sections = { 'error' },
-                        diagnostics_color = { error = { bg = colors.red, fg = colors.white } },
-                    },
-                    {
-                        'diagnostics',
-                        source = { 'nvim' },
-                        sections = { 'warn' },
-                        diagnostics_color = { warn = { bg = colors.orange, fg = colors.white } },
-                    },
-                    { 'filename', file_status = false, path = 1 },
-                    { modified, color = { bg = colors.red } },
-                    {
-                        '%w',
-                        cond = function()
-                            return vim.wo.previewwindow
-                        end,
-                    },
-                    {
-                        '%r',
-                        cond = function()
-                            return vim.bo.readonly
-                        end,
-                    },
-                    {
-                        '%q',
-                        cond = function()
-                            return vim.bo.buftype == 'quickfix'
-                        end,
-                    },
-                },
-                lualine_c = {},
-                lualine_x = {},
-                -- kept from the previous config: encoding + filetype
-                lualine_y = { search_result, 'encoding', 'filetype' },
-                -- classic line:col + progress, like the default ruler
-                -- (padded so the block doesn't resize while moving)
-                lualine_z = { '%3l:%-2c', '%3p%%' },
-            },
-            inactive_sections = {
-                lualine_c = { '%f %y %m' },
-                lualine_x = {},
-            },
-            }
-        end
-
-        apply()
-
-        -- re-apply with freshly computed gap color when the theme changes
-        vim.api.nvim_create_autocmd('ColorScheme', {
-            group = vim.api.nvim_create_augroup('LualineGapRefresh', { clear = true }),
-            callback = function()
-                vim.schedule(apply)
-            end,
-        })
-    end
+    -- rebuild the colors whenever the colorscheme changes
+    vim.api.nvim_create_autocmd("ColorScheme", {
+      group = vim.api.nvim_create_augroup("LualineAdaptive", { clear = true }),
+      callback = vim.schedule_wrap(setup),
+    })
+  end,
 }
