@@ -60,6 +60,8 @@ vim.keymap.set("n", "<leader>r", function()
   vim.cmd("startinsert")
 end)
 
+vim.keymap.set("n", "<leader>o", "<cmd>LspClangdSwitchSourceHeader<cr>", { desc = "Switch source/header" })
+
 -- Run python script
 vim.api.nvim_set_keymap("n", "<leader>n", ":wa<CR>:!python %<CR>", { noremap = true, silent = true })
 

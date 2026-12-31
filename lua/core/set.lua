@@ -27,5 +27,7 @@ vim.g.mapleader = " "
 
 vim.g.netrw_liststyle = 3
 
+vim.g.c_syntax_for_h = true
+
 vim.o.exrc = true
 vim.o.secure = true
